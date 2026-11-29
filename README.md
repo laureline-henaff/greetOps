@@ -1,6 +1,6 @@
-# greetops
+# greetOps
 
-**greetops** is a small Node.js greeting API used as a playground for a full DevOps toolchain: CI with GitHub Actions, unit/integration/end-to-end tests with Jest, Allure test reports published to GitHub Pages, test metrics exposed to Prometheus, and a Docker image.
+**greetOps** is a small Node.js greeting API used as a playground for a full DevOps toolchain: CI with GitHub Actions, unit/integration/end-to-end tests with Jest, Allure test reports published to GitHub Pages, test metrics exposed to Prometheus, and a Docker image.
 
 ## Features
 
