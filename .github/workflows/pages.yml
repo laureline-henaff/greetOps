@@ -27,6 +27,8 @@ jobs:
           path: allure-report
 
   deploy:
+    # GitHub Pages environment only accepts deployments from the default branch
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     needs: test
     permissions:
