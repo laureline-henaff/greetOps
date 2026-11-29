@@ -1,84 +1,84 @@
 # greetOps
 
-**greetOps** is a small Node.js greeting API used as a playground for a full DevOps toolchain: CI with GitHub Actions, unit/integration/end-to-end tests with Jest, Allure test reports published to GitHub Pages, test metrics exposed to Prometheus, and a Docker image.
+**greetOps** est une petite API de salutation en Node.js qui sert de terrain d'expérimentation pour une chaîne DevOps complète : intégration continue avec GitHub Actions, tests unitaires, d'intégration et de bout en bout avec Jest, rapports de tests Allure publiés sur GitHub Pages, métriques de tests exposées à Prometheus et image Docker.
 
-## Features
+## Fonctionnalités
 
-- **Greeting Functionality**: Generates personalized greetings via `src/greeting.js`.
-- **REST API Server**: Built with Express in `src/server.js`, supporting GET and POST endpoints for greetings.
-- **Testing**: Test suites with Jest:
-  - Unit tests in `tests/unit/` (`greeting.test.js`, `server.test.js`).
-  - Integration tests in `tests/integration/app.test.js`.
-  - End-to-end tests in `tests/e2e/e2e.test.js`.
-- **Allure Reports**: Test results are written to `allure-results/` and can be browsed locally or on GitHub Pages.
-- **Prometheus Exporter**: `src/allure-prometheus-exporter.js` turns Allure results into Prometheus metrics.
-- **CI/CD**: GitHub Actions workflows for lint, tests and coverage (`ci.yml`) and for publishing the Allure report (`pages.yml`).
-- **Docker**: A `Dockerfile` that installs dependencies, runs the tests and starts the exporter.
-- **Linting**: Configured with ESLint (via `.eslintrc.js` and `.eslintignore`).
-- **Node.js Version Management**: Uses `.nvmrc` to specify Node.js v22.19.0.
+- **Génération de salutations** : messages personnalisés générés par `src/greeting.js`.
+- **Serveur d'API REST** : construit avec Express dans `src/server.js`, avec des routes GET et POST pour les salutations.
+- **Tests** : suites de tests avec Jest :
+  - tests unitaires dans `tests/unit/` (`greeting.test.js`, `server.test.js`) ;
+  - tests d'intégration dans `tests/integration/app.test.js` ;
+  - tests de bout en bout dans `tests/e2e/e2e.test.js`.
+- **Rapports Allure** : les résultats des tests sont écrits dans `allure-results/` et peuvent être consultés en local ou sur GitHub Pages.
+- **Exportateur Prometheus** : `src/allure-prometheus-exporter.js` convertit les résultats Allure en métriques Prometheus.
+- **CI/CD** : workflows GitHub Actions pour le lint, les tests et la couverture (`ci.yml`) et pour la publication du rapport Allure (`pages.yml`).
+- **Docker** : un `Dockerfile` qui installe les dépendances, lance les tests et démarre l'exportateur.
+- **Lint** : configuré avec ESLint (via `.eslintrc.js` et `.eslintignore`).
+- **Gestion de la version de Node.js** : le fichier `.nvmrc` fixe Node.js v22.19.0.
 
-## Prerequisites
+## Prérequis
 
-- Node.js ≥22.19.0 (use `.nvmrc` with nvm: `nvm use`).
-- npm (included with Node.js).
-- Optional: Docker, Prometheus.
+- Node.js ≥ 22.19.0 (avec nvm, utilisez `.nvmrc` : `nvm use`).
+- npm (fourni avec Node.js).
+- Facultatif : Docker, Prometheus.
 
 ## Installation
 
-1. Fork and clone the repository.
-2. Install dependencies:
+1. Forkez puis clonez le dépôt.
+2. Installez les dépendances :
 
 ```
 npm install
 ```
 
-## Usage
+## Utilisation
 
-Start the server:
+Démarrez le serveur :
 
 ```
 npm start
 ```
 
-The server runs on port 3000 (or `process.env.PORT`). Endpoints:
+Le serveur écoute sur le port 3000 (ou `process.env.PORT`). Routes disponibles :
 
-- `GET /hello/:name?`: Returns a greeting (e.g., "Hello world!" or "Hello world! From [name]").
-- `POST /hello`: Expects `x-name` header for the name. Returns `400` if the header is missing.
+- `GET /hello/:name?` : renvoie une salutation (par exemple « Hello world! » ou « Hello world! From [name] »).
+- `POST /hello` : attend le nom dans l'en-tête `x-name`. Renvoie `400` si l'en-tête est absent.
 
-## Testing
+## Tests
 
-Run tests with Jest:
+Lancez les tests avec Jest :
 
-- All tests: `npm test`
-- Unit tests: `npm test -- tests/unit/`
-- Integration tests: `npm test -- tests/integration/`
-- E2E tests: `npm test -- tests/e2e/`
+- Tous les tests : `npm test`
+- Tests unitaires : `npm test -- tests/unit/`
+- Tests d'intégration : `npm test -- tests/integration/`
+- Tests de bout en bout : `npm test -- tests/e2e/`
 
-`npm test` clears `allure-results/` before each run. The `tests/unit/misc.test.js` suite (an intentionally failing, a skipped and a slow test) is excluded by default; run it with:
+`npm test` vide `allure-results/` avant chaque exécution. La suite `tests/unit/misc.test.js` (un test qui échoue volontairement, un test ignoré et un test lent) est exclue par défaut ; pour la lancer :
 
 ```
 npm run test:trigger-alarm
 ```
 
-## Allure Reports
+## Rapports Allure
 
-After running the tests, open the report locally:
+Après avoir lancé les tests, ouvrez le rapport en local :
 
 ```
 npm run alluviewer
 ```
 
-On every push, the `pages.yml` workflow generates the report and deploys it to GitHub Pages.
+À chaque push, le workflow `pages.yml` génère le rapport ; il est déployé sur GitHub Pages uniquement depuis la branche `master`.
 
-## Prometheus Exporter
+## Exportateur Prometheus
 
-To start it:
+Pour le démarrer :
 
 ```
 npm run exporter
 ```
 
-It will run at `http://localhost:9091/metrics` (or `process.env.PORT`) and exposes:
+Il est accessible sur `http://localhost:9091/metrics` (ou `process.env.PORT`) et expose :
 
 - `allure_tests_total`
 - `allure_tests_passed`
@@ -86,45 +86,45 @@ It will run at `http://localhost:9091/metrics` (or `process.env.PORT`) and expos
 - `allure_tests_skipped`
 - `allure_tests_avg_duration_milliseconds`
 
-A Prometheus scrape configuration is provided in `prometheus.yml` (scrapes `localhost:9091` every 5 seconds).
+Une configuration de collecte Prometheus est fournie dans `prometheus.yml` (interroge `localhost:9091` toutes les 5 secondes).
 
 ## Docker
 
-Build the image (tests are run during the build) and start the exporter:
+Construisez l'image (les tests sont exécutés pendant la construction) puis démarrez l'exportateur :
 
 ```
 docker build -t greetops .
 docker run -p 9091:9091 greetops
 ```
 
-## Continuous Integration
+## Intégration continue
 
-- `.github/workflows/ci.yml`: on push and pull request to `master`, installs dependencies, runs lint, unit tests with coverage, integration tests, and uploads coverage to Codecov.
-- `.github/workflows/pages.yml`: on push, runs the tests, generates the Allure report and deploys it to GitHub Pages.
+- `.github/workflows/ci.yml` : à chaque push et pull request sur `master`, installe les dépendances, lance le lint, les tests unitaires avec couverture et les tests d'intégration, puis envoie la couverture à Codecov.
+- `.github/workflows/pages.yml` : à chaque push, lance les tests et génère le rapport Allure ; le déploiement sur GitHub Pages n'a lieu que depuis `master`.
 
-## Project Structure
+## Structure du projet
 
-- `src/greeting.js`: Core greeting logic.
-- `src/server.js`: Express server setup.
-- `src/allure-prometheus-exporter.js`: Prometheus exporter for Allure results.
-- `tests/`: Test suites (unit, integration, e2e).
-- `jest.config.js`: Jest configuration (Allure environment).
-- `prometheus.yml`: Prometheus scrape configuration.
-- `Dockerfile`: Docker image definition.
-- `.github/workflows/`: GitHub Actions workflows.
-- `.eslintrc.js`: ESLint configuration.
-- `.eslintignore`: Files/directories excluded from linting.
-- `.nvmrc`: Node.js version specification.
-- `package.json`: Project metadata, dependencies, and scripts.
+- `src/greeting.js` : logique principale de salutation.
+- `src/server.js` : configuration du serveur Express.
+- `src/allure-prometheus-exporter.js` : exportateur Prometheus pour les résultats Allure.
+- `tests/` : suites de tests (unitaires, intégration, bout en bout).
+- `jest.config.js` : configuration de Jest (environnement Allure).
+- `prometheus.yml` : configuration de collecte Prometheus.
+- `Dockerfile` : définition de l'image Docker.
+- `.github/workflows/` : workflows GitHub Actions.
+- `.eslintrc.js` : configuration d'ESLint.
+- `.eslintignore` : fichiers et dossiers exclus du lint.
+- `.nvmrc` : version de Node.js.
+- `package.json` : métadonnées du projet, dépendances et scripts.
 
-## Dependencies
+## Dépendances
 
-- **Runtime**: Express (web server), Axios (HTTP client), Supertest (testing utility).
-- **Dev**: ESLint (linting), Jest (testing), Allure (test reports), prom-client (Prometheus metrics), del-cli and rimraf (cleanup).
+- **Exécution** : Express (serveur web), Axios (client HTTP), Supertest (utilitaire de test).
+- **Développement** : ESLint (lint), Jest (tests), Allure (rapports de tests), prom-client (métriques Prometheus), del-cli et rimraf (nettoyage).
 
-## Contributing
+## Contribuer
 
-1. Fork the repo.
-2. Create a feature branch.
-3. Run tests and linting.
-4. Submit a pull request.
+1. Forkez le dépôt.
+2. Créez une branche de fonctionnalité.
+3. Lancez les tests et le lint.
+4. Soumettez une pull request.
