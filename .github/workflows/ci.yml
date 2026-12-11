@@ -24,6 +24,11 @@ jobs:
           node-version-file: '.nvmrc'
           cache: 'npm' # Active le cache automatique des dépendances
 
+      # Validation de l’image et de ses tests avant l’installation des dépendances sur l’hôte
+      - name: Build Docker image
+        if: github.event_name == 'pull_request'
+        run: docker build -t greetops:ci .
+
       # 3. Installation propre des dépendances
       - name: Install dependencies
         run: npm ci
@@ -40,12 +45,7 @@ jobs:
       - name: Run Integration Tests
         run: npm test -- tests/integration/
 
-      # 7. Validation de l’image et de ses tests pour les pull requests
-      - name: Build Docker image
-        if: github.event_name == 'pull_request'
-        run: docker build -t greetops:ci .
-
-      # 8. Publication du rapport de couverture
+      # 7. Publication du rapport de couverture
       - name: Upload Coverage Report
         uses: codecov/codecov-action@v3
         with:
