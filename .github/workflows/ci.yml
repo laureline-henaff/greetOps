@@ -47,7 +47,7 @@ jobs:
 
       # 7. Publication du rapport de couverture
       - name: Upload Coverage Report
-        uses: codecov/codecov-action@v3
+        uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           file: coverage.json
