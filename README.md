@@ -102,6 +102,12 @@ docker run -p 9091:9091 greetops
 - `.github/workflows/ci.yml` : à chaque push et pull request sur `master`, installe les dépendances, lance le lint, les tests unitaires avec couverture et les tests d'intégration, puis envoie la couverture à Codecov.
 - `.github/workflows/pages.yml` : à chaque push, lance les tests et génère le rapport Allure ; le déploiement sur GitHub Pages n'a lieu que depuis `master`.
 
+## Mises à jour des dépendances
+
+Dependabot vérifie npm, l’image de base Docker et les actions GitHub chaque lundi à 9 h (heure de Paris). Il regroupe les mises à jour mineures et correctives de npm par type de dépendance. Chaque mise à jour majeure arrive dans sa propre pull request pour revue.
+
+Les pull requests vers `master` passent le lint, les tests Jest et la construction de l’image Docker, qui exécute aussi les tests. Pour une migration majeure de Node.js proposée dans le `Dockerfile`, alignez aussi `.nvmrc` et `engines.node` dans `package.json` et régénérez le fichier de verrouillage avant fusion.
+
 ## Structure du projet
 
 - `src/greeting.js` : logique principale de salutation.

@@ -40,7 +40,12 @@ jobs:
       - name: Run Integration Tests
         run: npm test -- tests/integration/
 
-      # 7. Publication du rapport de couverture
+      # 7. Validation de l’image et de ses tests pour les pull requests
+      - name: Build Docker image
+        if: github.event_name == 'pull_request'
+        run: docker build -t greetops:ci .
+
+      # 8. Publication du rapport de couverture
       - name: Upload Coverage Report
         uses: codecov/codecov-action@v3
         with:
