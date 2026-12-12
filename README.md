@@ -14,7 +14,7 @@
 - **Exportateur Prometheus** : `src/allure-prometheus-exporter.js` convertit les résultats Allure en métriques Prometheus.
 - **CI/CD** : workflows GitHub Actions pour le lint, les tests et la couverture (`ci.yml`) et pour la publication du rapport Allure (`pages.yml`).
 - **Docker** : un `Dockerfile` qui installe les dépendances, lance les tests et démarre l'exportateur.
-- **Lint** : configuré avec ESLint (via `.eslintrc.js` et `.eslintignore`).
+- **Lint** : configuré avec ESLint (via `eslint.config.js`).
 - **Gestion de la version de Node.js** : le fichier `.nvmrc` fixe Node.js v22.19.0.
 
 ## Prérequis
