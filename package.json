@@ -11,7 +11,7 @@
     "test:trigger-alarm": "npx del-cli allure-results/* && jest tests/unit/misc.test.js"
   },
   "dependencies": {
-    "axios": "^1.3.4",
+    "axios": "^1.22.0",
     "express": "^4.18.2",
     "supertest": "^6.3.0"
   },
