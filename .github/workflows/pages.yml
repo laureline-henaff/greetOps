@@ -22,7 +22,7 @@ jobs:
         run: npx allure generate allure-results/
 
       - name: Upload Allure report
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@v5
         with:
           path: allure-report
 
