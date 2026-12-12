@@ -1,0 +1,66 @@
+name: Migrations Node.js
+
+on:
+  schedule:
+    - cron: '23 7 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: node-migrations
+
+jobs:
+  align:
+    name: Aligner la version de Node.js
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+      statuses: read
+    outputs:
+      sha: ${{ steps.align.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/github-script@v8
+        id: align
+        with:
+          script: |
+            await require('./.github/scripts/align-node-migration.cjs')({ github, context, core });
+
+  validate:
+    name: Tester la migration
+    needs: align
+    if: needs.align.outputs.sha != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      migration_sha: ${{ needs.align.outputs.sha }}
+
+  report:
+    name: Reporter le résultat sur la PR
+    needs: [align, validate]
+    if: always() && needs.align.outputs.sha != ''
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - uses: actions/github-script@v8
+        env:
+          MIGRATION_SHA: ${{ needs.align.outputs.sha }}
+          CI_RESULT: ${{ needs.validate.result }}
+        with:
+          script: |
+            const state = process.env.CI_RESULT === 'success' ? 'success' : 'failure';
+            await github.rest.repos.createCommitStatus({
+              ...context.repo,
+              sha: process.env.MIGRATION_SHA,
+              state,
+              context: 'Node.js migration / CI',
+              target_url: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+            });
