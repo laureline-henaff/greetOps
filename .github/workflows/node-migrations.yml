@@ -26,7 +26,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/github-script@v8
+      - uses: actions/github-script@v9
         id: align
         with:
           script: |
@@ -50,7 +50,7 @@ jobs:
     permissions:
       statuses: write
     steps:
-      - uses: actions/github-script@v8
+      - uses: actions/github-script@v9
         env:
           MIGRATION_SHA: ${{ needs.align.outputs.sha }}
           CI_RESULT: ${{ needs.validate.result }}
