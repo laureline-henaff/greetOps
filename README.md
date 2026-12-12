@@ -106,7 +106,7 @@ docker run -p 9091:9091 greetops
 
 Dependabot vérifie npm, l’image de base Docker et les actions GitHub chaque lundi à 9 h (heure de Paris). Il regroupe les mises à jour mineures et correctives de npm par type de dépendance. Chaque mise à jour majeure arrive dans sa propre pull request pour revue.
 
-Les pull requests vers `master` passent le lint, les tests Jest et la construction de l’image Docker, qui exécute aussi les tests. Pour une migration majeure de Node.js proposée dans le `Dockerfile`, alignez aussi `.nvmrc` et `engines.node` dans `package.json` et régénérez le fichier de verrouillage avant fusion.
+Les pull requests vers `master` passent le lint, les tests Jest et la construction de l’image Docker, qui exécute aussi les tests. Le workflow **Migrations Node.js** vérifie chaque jour les PR Docker ouvertes par Dependabot vers `master`. Il peut aussi être lancé manuellement depuis GitHub Actions. Lorsqu’une PR change la version de Node.js dans le tag de l’image Alpine, il sélectionne la dernière version stable compatible avec ce tag, puis aligne `.nvmrc` et `engines.node` dans `package.json` et `package-lock.json`. Il relance la CI sur le commit obtenu et publie le résultat dans la PR. La fusion reste manuelle.
 
 ## Structure du projet
 

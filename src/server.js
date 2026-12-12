@@ -2,7 +2,7 @@ const express = require("express");
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.get("/hello/:name?", (req, res) => {
+app.get(["/hello", "/hello/:name"], (req, res) => {
   const name = req.params.name;
 
   if (!name) {
