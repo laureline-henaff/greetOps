@@ -15,13 +15,24 @@
 - **CI/CD** : workflows GitHub Actions pour le lint, les tests et la couverture (`ci.yml`) et pour la publication du rapport Allure (`pages.yml`).
 - **Docker** : un `Dockerfile` qui installe les dépendances, lance les tests et démarre l'exportateur.
 - **Lint** : configuré avec ESLint (via `eslint.config.js`).
-- **Gestion de la version de Node.js** : le fichier `.nvmrc` fixe Node.js v22.19.0.
 
 ## Prérequis
 
-- Node.js ≥ 22.19.0 (avec nvm, utilisez `.nvmrc` : `nvm use`).
+- Node.js (voir les versions ci-dessous). Avec nvm, lancez `nvm use`.
 - npm (fourni avec Node.js).
 - Facultatif : Docker, Prometheus.
+
+<!-- readme-sync:start -->
+
+| Tool | Version |
+| --- | --- |
+| Node.js (nvm et CI) | `v26.15.0` |
+| Node.js (version minimale) | `>=26.15.0` |
+| Express | `5.3.0` |
+| Jest | `30.5.2` |
+| ESLint | `10.16.0` |
+
+<!-- readme-sync:end -->
 
 ## Installation
 
@@ -42,7 +53,7 @@ npm start
 
 Le serveur écoute sur le port 3000 (ou `process.env.PORT`). Routes disponibles :
 
-- `GET /hello/:name?` : renvoie une salutation (par exemple « Hello world! » ou « Hello world! From [name] »).
+- `GET /hello` et `GET /hello/:name` : renvoient une salutation (par exemple « Hello world! » ou « Hello world! From [name] »).
 - `POST /hello` : attend le nom dans l'en-tête `x-name`. Renvoie `400` si l'en-tête est absent.
 
 ## Tests
@@ -118,8 +129,7 @@ Les pull requests vers `master` passent le lint, les tests Jest et la constructi
 - `prometheus.yml` : configuration de collecte Prometheus.
 - `Dockerfile` : définition de l'image Docker.
 - `.github/workflows/` : workflows GitHub Actions.
-- `.eslintrc.js` : configuration d'ESLint.
-- `.eslintignore` : fichiers et dossiers exclus du lint.
+- `eslint.config.js` : configuration d’ESLint et exclusions du lint.
 - `.nvmrc` : version de Node.js.
 - `package.json` : métadonnées du projet, dépendances et scripts.
 
