@@ -19,7 +19,7 @@ jobs:
       # 1. Récupération du code source
       # https://github.com/actions/checkout
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.migration_sha }}
           persist-credentials: false
