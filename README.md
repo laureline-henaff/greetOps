@@ -115,9 +115,11 @@ docker run -p 9091:9091 greetops
 
 ## Mises à jour des dépendances
 
-Dependabot vérifie npm, l’image de base Docker et les actions GitHub chaque lundi à 9 h (heure de Paris). Il regroupe les mises à jour mineures et correctives de npm par type de dépendance. Chaque mise à jour majeure arrive dans sa propre pull request pour revue.
+Le workflow **Migrations Node.js et dépendances** vérifie chaque jour Node.js, l’image Docker Alpine, les paquets npm et les actions GitHub. Les mises à jour npm mineures et correctives sont regroupées. Le bot peut aussi proposer une mise à jour majeure npm dans une PR dédiée.
 
-Les pull requests vers `master` passent le lint, les tests Jest et la construction de l’image Docker, qui exécute aussi les tests. Le workflow **Migrations Node.js** vérifie chaque jour les PR Docker ouvertes par Dependabot vers `master`. Il peut aussi être lancé manuellement depuis GitHub Actions. Lorsqu’une PR change la version de Node.js dans le tag de l’image Alpine, il sélectionne la dernière version stable compatible avec ce tag, puis aligne `.nvmrc` et `engines.node` dans `package.json` et `package-lock.json`. Il relance la CI sur le commit obtenu et publie le résultat dans la PR. La fusion reste manuelle.
+Le bot aligne le tag et le digest de l’image, `.nvmrc` et `engines.node` dans les deux fichiers npm. Il utilise la CI existante pour construire l’image Docker, vérifier le lint et exécuter les tests Jest avant d’ouvrir une PR. Le lancement manuel est disponible dans GitHub Actions et la fusion reste manuelle.
+
+Pour ouvrir une PR qui modifie les workflows, le bot utilise le secret `GREETOPS_WORKFLOWS_TOKEN`, avec des droits d’écriture sur les contenus, les pull requests et les workflows de greetOps. Sans ce secret, il joint les fichiers candidats à l’exécution.
 
 ## Structure du projet
 
