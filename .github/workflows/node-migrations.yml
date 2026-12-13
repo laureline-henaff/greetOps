@@ -1,66 +1,232 @@
-name: Migrations Node.js
+name: Migrations Node.js et dépendances
 
 on:
   schedule:
     - cron: '23 7 * * *'
   workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/node-migrations.yml'
+      - '.github/workflows/ci.yml'
+      - '.github/scripts/align-node-migration.cjs'
 
-permissions: {}
+permissions:
+  contents: read
 
 concurrency:
-  group: node-migrations
+  group: node-migrations-${{ github.event_name == 'pull_request' && github.ref || github.event.repository.default_branch }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  align:
-    name: Aligner la version de Node.js
-    if: github.ref_name == github.event.repository.default_branch
+  prepare:
+    name: Préparer les mises à jour Node.js, Docker et npm
+    if: github.event_name == 'pull_request' || github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: read
-      statuses: read
+    timeout-minutes: 15
     outputs:
-      sha: ${{ steps.align.outputs.sha }}
+      changed: ${{ steps.candidat.outputs.changed }}
+      title: ${{ steps.candidat.outputs.title }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - uses: actions/github-script@v9
-        id: align
+      - uses: actions/setup-node@v7
         with:
-          script: |
-            await require('./.github/scripts/align-node-migration.cjs')({ github, context, core });
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Aligner l’image Docker et les versions Node.js
+        run: node .github/scripts/align-node-migration.cjs runtime
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Préparer les mises à jour npm
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm exec --yes --package=npm-check-updates@19.6.1 -- ncu --upgrade --target minor --peer
+          npm update --package-lock-only --ignore-scripts --no-audit --no-fund
+          if git diff --quiet HEAD -- Dockerfile .nvmrc package.json package-lock.json; then
+            node .github/scripts/align-node-migration.cjs npm-major
+            if ! git diff --quiet HEAD -- package.json; then
+              npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+            fi
+          fi
+
+      - name: Préparer le candidat
+        id: candidat
+        run: |
+          git diff --check
+          git diff --binary HEAD -- Dockerfile .nvmrc package.json package-lock.json > "$RUNNER_TEMP/candidate.patch"
+          if [[ -s "$RUNNER_TEMP/candidate.patch" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            if ! git diff --quiet HEAD -- .nvmrc; then
+              echo "title=Mettre à jour Node.js vers $(cat .nvmrc)" >> "$GITHUB_OUTPUT"
+            elif ! git diff --quiet HEAD -- Dockerfile; then
+              echo "title=Mettre à jour l’image Node.js et les dépendances npm" >> "$GITHUB_OUTPUT"
+            else
+              echo "title=Mettre à jour les dépendances npm de greetOps" >> "$GITHUB_OUTPUT"
+            fi
+            git diff --stat HEAD >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: steps.candidat.outputs.changed == 'true'
+        with:
+          name: greetops-migration
+          path: ${{ runner.temp }}/candidate.patch
+          if-no-files-found: error
+          retention-days: 7
 
   validate:
     name: Tester la migration
-    needs: align
-    if: needs.align.outputs.sha != ''
-    permissions:
-      contents: read
+    needs: prepare
+    if: needs.prepare.outputs.changed == 'true'
     uses: ./.github/workflows/ci.yml
     with:
-      migration_sha: ${{ needs.align.outputs.sha }}
+      migration_artifact: greetops-migration
 
-  report:
-    name: Reporter le résultat sur la PR
-    needs: [align, validate]
-    if: always() && needs.align.outputs.sha != ''
+  publish:
+    name: Ouvrir la PR de mise à jour
+    needs: [prepare, validate]
+    if: needs.prepare.outputs.changed == 'true' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
+      contents: write
+      pull-requests: write
       statuses: write
     steps:
-      - uses: actions/github-script@v9
-        env:
-          MIGRATION_SHA: ${{ needs.align.outputs.sha }}
-          CI_RESULT: ${{ needs.validate.result }}
+      - uses: actions/checkout@v7
         with:
-          script: |
-            const state = process.env.CI_RESULT === 'success' ? 'success' : 'failure';
-            await github.rest.repos.createCommitStatus({
-              ...context.repo,
-              sha: process.env.MIGRATION_SHA,
-              state,
-              context: 'Node.js migration / CI',
-              target_url: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
-            });
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: greetops-migration
+          path: ${{ runner.temp }}/migration
+
+      - name: Publier le candidat validé
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.repository.default_branch }}
+          TITRE: ${{ needs.prepare.outputs.title }}
+        run: |
+          actuelle=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$BASE" --jq .object.sha)
+          if [[ "$actuelle" != "$GITHUB_SHA" ]]; then
+            echo "La branche cible a avancé depuis la validation." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          existante=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&base=$BASE&per_page=100" \
+            --jq '.[] | select(.head.ref | test("^(automation/greetops-dependencies-|dependabot/)")) | .html_url')
+          if [[ -n "$existante" ]]; then
+            printf 'Une PR de mise à jour est déjà ouverte :\n%s\n' "$existante" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git apply --index "$RUNNER_TEMP/migration/candidate.patch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "$TITRE"
+          sha=$(git rev-parse HEAD)
+          branche="automation/greetops-dependencies-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          execution="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$branche"
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$sha" -f state=success \
+            -f 'context=Node.js migration / CI' -f target_url="$execution" > /dev/null
+          gh pr create --base "$BASE" --head "$branche" --title "$TITRE" \
+            --body "Construction Docker, lint et tests Jest réussis. Exécution : $execution" >> "$GITHUB_STEP_SUMMARY"
+
+  actions:
+    name: Suivre les versions des actions GitHub
+    if: github.event_name == 'pull_request' || github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.veille.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Préparer les versions candidates pour les actions
+        id: veille
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dossier="$RUNNER_TEMP/actions-greetops"
+          mkdir -p "$dossier"
+          node .github/scripts/align-node-migration.cjs actions "$dossier"
+          if [[ -s "$dossier/actions.md" ]]; then
+            cat "$dossier/actions.md" >> "$GITHUB_STEP_SUMMARY"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: steps.veille.outputs.changed == 'true'
+        with:
+          name: actions-greetops
+          path: ${{ runner.temp }}/actions-greetops/
+          retention-days: 7
+
+  proposer-actions:
+    name: Proposer les mises à jour des actions GitHub
+    needs: actions
+    if: needs.actions.outputs.changed == 'true' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: actions-greetops
+          path: ${{ runner.temp }}/actions-greetops
+
+      - name: Ouvrir la PR de workflow
+        env:
+          GH_TOKEN: ${{ secrets.GREETOPS_WORKFLOWS_TOKEN }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          dossier="$RUNNER_TEMP/actions-greetops"
+          cat "$dossier/actions.md" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "GREETOPS_WORKFLOWS_TOKEN est nécessaire pour publier la PR de workflow. Les fichiers candidats sont disponibles dans les artefacts." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          actuelle=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$BASE" --jq .object.sha)
+          if [[ "$actuelle" != "$GITHUB_SHA" ]]; then
+            echo "La branche cible a avancé depuis la préparation." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          existante=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&base=$BASE&per_page=100" \
+            --jq '.[] | select(.head.ref | startswith("automation/greetops-actions-")) | .html_url')
+          if [[ -n "$existante" ]]; then
+            printf 'Une PR pour les actions est déjà ouverte :\n%s\n' "$existante" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          cp "$dossier/"*.yml .github/workflows/
+          git add .github/workflows/
+          git diff --cached --check
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Mettre à jour les actions GitHub de greetOps"
+          branche="automation/greetops-actions-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$branche"
+          gh pr create --base "$BASE" --head "$branche" --title "Mettre à jour les actions GitHub de greetOps" \
+            --body-file "$dossier/actions.md" >> "$GITHUB_STEP_SUMMARY"
